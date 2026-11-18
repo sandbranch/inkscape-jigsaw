@@ -1,3 +1,23 @@
+> **Branch `inkscape-1.4` (sandbranch fork).** Tested with Inkscape 1.4.3.
+> This branch fixes:
+> * Documents with a scaled viewBox (user unit not 1 mm or 1 px): the
+>   jigsaw came out the wrong size and far off the page (upstream issue #22).
+> * Corner radius, border width and border radius now use the chosen
+>   Units like width and height; before they were raw user units, so in a
+>   px document "5" with Units mm gave a 5 px radius.
+> * A jigsaw added to a transformed layer is no longer moved and scaled.
+> * The experimental "Create pieces" option made broken column strips
+>   (rotated and unrotated coordinates mixed); they are now proper closed
+>   strips like the rows.
+> * Cut lines are 0.1 mm wide in every document.
+> * The .inx uses `<label>` and `<option>` instead of the old
+>   `type="description"` and `<item>`.
+>
+> Install by copying `Lasercut_jigsaw.inx` and `Lasercut_jigsaw.py` (note the
+> underscore) into `~/.config/inkscape/extensions`. Tests: `pytest tests`
+> with inkex 1.4 importable. All credit for the extension goes to Mark
+> Schafer (Neon22).
+
 Inkscape-jigsaw
 ===============
 

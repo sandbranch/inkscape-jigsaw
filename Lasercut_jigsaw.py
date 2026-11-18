@@ -199,7 +199,13 @@ class LasercutJigsaw(inkex.Effect):
         attribs = { 'style':line_style, 'id':name, 'd':dirtyFormat(line_path)}
         etree.SubElement(parent, inkex.addNS('path','svg'), attribs )
 
-    def create_horiz_blocks(self, group, gridy, style):
+    def create_horiz_blocks(self, group, gridy, style, width=None, height=None):
+        """ Closed row pieces between consecutive lines of gridy.
+            width and height default to the jigsaw size; the column
+            pieces pass them swapped because the column lines are drawn
+            as horizontal lines and rotated into place afterwards. """
+        if width is None:
+            width, height = self.width, self.height
         path = lastpath = 0
         blocks = []
         count = 0
@@ -214,8 +220,8 @@ class LasercutJigsaw(inkex.Effect):
                     lasty = float(lastpoint[1])
                     #sys.stderr.write("lastpoint: %s\n"% lastpoint)
                     spath += ' %f %f %f %f %f %f' % (lastx,lasty-self.inner_radius, lastx,1.5*self.inner_radius, lastx,self.inner_radius)
-                    spath += ' %f %f %f %f %f %f' % (self.width,self.inner_radius/2, self.width-self.inner_radius/2,0, self.width-self.inner_radius,0)
-                    spath += ' %f %f %f %f %f %f' % (self.width-self.inner_radius/2,0, 1.5*self.inner_radius,0, self.inner_radius, 0)
+                    spath += ' %f %f %f %f %f %f' % (width,self.inner_radius/2, width-self.inner_radius/2,0, width-self.inner_radius,0)
+                    spath += ' %f %f %f %f %f %f' % (width-self.inner_radius/2,0, 1.5*self.inner_radius,0, self.inner_radius, 0)
                     spath += ' %f %f %f %f %f %f' % (self.inner_radius/2, 0, 0,self.inner_radius/2, 0,self.inner_radius)
                     spath += 'z'
                     #sys.stderr.write("spath: %s\n"% spath)
@@ -244,10 +250,10 @@ class LasercutJigsaw(inkex.Effect):
         lastx = float(lastpoint[0])
         lasty = float(lastpoint[1])
         #sys.stderr.write("lastpoint: %s\n"% lastpoint)
-        spath += ' %f %f %f %f %f %f' % (lastx,lasty+self.inner_radius, lastx,self.height-1.5*self.inner_radius, lastx,self.height-self.inner_radius)
-        spath += ' %f %f %f %f %f %f' % (self.width,self.height-self.inner_radius/2, self.width-self.inner_radius/2,self.height, self.width-self.inner_radius,self.height)
-        spath += ' %f %f %f %f %f %f' % (self.width-self.inner_radius/2,self.height, 1.5*self.inner_radius,self.height, self.inner_radius, self.height)
-        spath += ' %f %f %f %f %f %f' % (self.inner_radius/2, self.height, 0,self.height-self.inner_radius/2, 0,self.height-self.inner_radius)
+        spath += ' %f %f %f %f %f %f' % (lastx,lasty+self.inner_radius, lastx,height-1.5*self.inner_radius, lastx,height-self.inner_radius)
+        spath += ' %f %f %f %f %f %f' % (width,height-self.inner_radius/2, width-self.inner_radius/2,height, width-self.inner_radius,height)
+        spath += ' %f %f %f %f %f %f' % (width-self.inner_radius/2,height, 1.5*self.inner_radius,height, self.inner_radius, height)
+        spath += ' %f %f %f %f %f %f' % (self.inner_radius/2, height, 0,height-self.inner_radius/2, 0,height-self.inner_radius)
         spath += 'z'
         #
         name = "RowPieces_%d" % (count)
@@ -258,65 +264,6 @@ class LasercutJigsaw(inkex.Effect):
         return(blocks)
     
 
-    def create_vert_blocks(self, group, gridx, style):
-        path = lastpath = 0
-        blocks = []
-        count = 0
-        for node in gridx.iterchildren():
-            if node.tag == inkex.addNS('path','svg'): # which they ALL should because we just made them
-                path = CubicSuperPath(node.get('d')) # turn it into a global C style SVG path
-                #sys.stderr.write("count: %d\n"% count)
-                if count == 0: # first one so use the right border
-                    spath = node.get('d') # work on string instead of cubicpath
-                    lastpoint = spath.split()[-2:]
-                    lastx = float(lastpoint[0])
-                    lasty = float(lastpoint[1])
-                    #sys.stderr.write("lastpoint: %s\n"% lastpoint)
-                    spath += ' %f %f %f %f %f %f' % (lastx+self.inner_radius/2,lasty, self.width-1.5*self.inner_radius,lasty, self.width-self.inner_radius, lasty)
-                    spath += ' %f %f %f %f %f %f' % (self.width-self.inner_radius/2,lasty, self.width,self.height-self.inner_radius/2, self.width,self.height-self.inner_radius)
-                    spath += ' %f %f %f %f %f %f' % (self.width,self.height-1.5*self.inner_radius, self.width, 1.5*self.inner_radius, self.width,self.inner_radius)
-                    spath += ' %f %f %f %f %f %f' % (self.width,self.inner_radius/2, self.width-self.inner_radius/2,0, self.width-self.inner_radius,0)
-                    spath += 'z'
-                    #sys.stderr.write("spath: %s\n"% spath)
-                    #
-                    name = "ColPieces_%d" % (count)
-                    attribs = { 'style':style, 'id':name, 'd':spath }
-                    n = etree.SubElement(group, inkex.addNS('path','svg'), attribs )
-                    blocks.append(n) # for direct traversal later
-                else: # internal line - concat a reversed version with the last one
-                    thispath = copy.deepcopy(path)
-                    for i in range(len(thispath[0])): # reverse the internal C pairs
-                        thispath[0][i].reverse()
-                    thispath[0].reverse() # reverse the entire line
-                    lastpath[0].extend(thispath[0]) # append
-                    name = "ColPieces_%d" % (count)
-                    attribs = { 'style':style, 'id':name, 'd':dirtyFormat(lastpath) }
-                    n = etree.SubElement(group, inkex.addNS('path','svg'), attribs )
-                    blocks.append(n) # for direct traversal later
-                    n.set('d', n.get('d')+'z') # close it
-                #
-                count += 1
-                lastpath = path
-        # do the last one (LHS)
-        spath = node.get('d') # work on string instead of cubicpath
-        lastpoint = spath.split()[-2:]
-        lastx = float(lastpoint[0])
-        lasty = float(lastpoint[1])
-        #sys.stderr.write("lastpoint: %s\n"% lastpoint)
-        spath += ' %f %f %f %f %f %f' % (lastx-self.inner_radius,lasty, 1.5*self.inner_radius, lasty, self.inner_radius,lasty)
-        spath += ' %f %f %f %f %f %f' % (self.inner_radius/2,lasty, 0,lasty-self.inner_radius/2, 0,lasty-self.inner_radius)
-        spath += ' %f %f %f %f %f %f' % (0,lasty-1.5*self.inner_radius, 0,1.5*self.inner_radius, 0,self.inner_radius)
-        spath += ' %f %f %f %f %f %f' % (self.inner_radius/2,0, self.inner_radius,0, 1.5*self.inner_radius, 0)
-        spath += 'z'
-        #
-        name = "ColPieces_%d" % (count)
-        attribs = { 'style':style, 'id':name, 'd':spath }
-        n = etree.SubElement(group, inkex.addNS('path','svg'), attribs )
-        blocks.append(n) # for direct traversal later
-        #
-        return(blocks)
-
-    
     def create_pieces(self, jigsaw, gridx, gridy):
         """ Loop through each row """
         # Treat outer edge carefully as border runs around. So special code the edges
@@ -329,7 +276,15 @@ class LasercutJigsaw(inkex.Effect):
         #
         xblocks = self.create_horiz_blocks(jigsaw_pieces, gridy, line_style)
         #sys.stderr.write("count: %s\n"% dir(gridx))
-        yblocks = self.create_vert_blocks(jigsaw_pieces, gridx, line_style)
+        # The column lines (gridx) are horizontal lines rotated into place
+        # by their transform, so build the column pieces in that frame
+        # (width and height swapped) and rotate them the same way.
+        yblocks = self.create_horiz_blocks(jigsaw_pieces, gridx, line_style,
+                                           self.height, self.width)
+        for node in yblocks:
+            node.set('id', node.get('id').replace('RowPieces', 'ColPieces'))
+            node.set('transform', 'translate(%f,%f) rotate(90)' % (self.width, 0))
+            node.apply_transform()
         #
         # for each xblock intersect it with each Y block
         #for x in range(len(xblocks)):
@@ -348,12 +303,16 @@ class LasercutJigsaw(inkex.Effect):
     ###--------------------------------------------
     ### The main function called by the Inkscape UI
     def effect(self):
-        # document dimensions (for centering)
-        docW = self.svg.unittouu(self.document.getroot().get('width'))
-        docH = self.svg.unittouu(self.document.getroot().get('height'))
-        # extract fields from UI
-        self.width  = self.svg.unittouu( str(self.options.width)  + self.options.units )
-        self.height  = self.svg.unittouu( str(self.options.height) + self.options.units )
+        # page in user units (for centering)
+        page = self.svg.get_page_bbox()
+        # extract fields from UI. viewport_to_unit honours the viewBox,
+        # svg.unittouu does not, so documents with a scaled viewBox came
+        # out the wrong size and off the page.
+        units = self.options.units
+        to_uu = lambda value: self.svg.viewport_to_unit("%r%s" % (value, units))
+        self.width  = to_uu(self.options.width)
+        self.height = to_uu(self.options.height)
+        self.line_style['stroke-width'] = self.svg.viewport_to_unit("0.1mm")
         self.pieces_W = self.options.pieces_W
         self.pieces_H = self.options.pieces_H
         average_block = (self.width/self.pieces_W + self.height/self.pieces_H) / 2
@@ -361,12 +320,12 @@ class LasercutJigsaw(inkex.Effect):
         self.smooth_edges = self.options.smooth_edges
         self.noknob_frequency = self.options.noknob_frequency          
         self.random_radius = self.options.rand * average_block / 5 # 5 = a useful range factor
-        self.inner_radius = self.options.innerradius
-        if self.inner_radius < 0.01: self.inner_radius = 0.0 # snap to 0 for UI error when setting spinner to 0.0
+        self.inner_radius = to_uu(self.options.innerradius)
+        if self.options.innerradius < 0.01: self.inner_radius = 0.0 # snap to 0 for UI error when setting spinner to 0.0
         self.border = self.options.border
-        self.borderwidth = self.options.borderwidth
-        self.outer_radius = self.options.outerradius
-        if self.outer_radius < 0.01: self.outer_radius = 0.0 # snap to 0 for UI error when setting spinner to 0.0
+        self.borderwidth = to_uu(self.options.borderwidth)
+        self.outer_radius = to_uu(self.options.outerradius)
+        if self.options.outerradius < 0.01: self.outer_radius = 0.0 # snap to 0 for UI error when setting spinner to 0.0
         self.pack = self.options.pack
         # pieces
         self.pieces = self.options.pieces
@@ -378,7 +337,8 @@ class LasercutJigsaw(inkex.Effect):
         # set up the main object in the current layer - group gridlines
         g_attribs = {inkex.addNS('label','inkscape'):'Jigsaw:X' + \
                      str( self.pieces_W )+':Y'+str( self.pieces_H ) }
-        jigsaw_group = etree.SubElement(self.svg.get_current_layer(), 'g', g_attribs)
+        layer = self.svg.get_current_layer()
+        jigsaw_group = etree.SubElement(layer, 'g', g_attribs)
         #Group for X grid
         g_attribs = {inkex.addNS('label','inkscape'):'X_Gridlines'}
         gridx = etree.SubElement(jigsaw_group, 'g', g_attribs)
@@ -418,7 +378,12 @@ class LasercutJigsaw(inkex.Effect):
             if node.tag == inkex.addNS('path','svg'):
                 node.set('transform', 'translate(%f,%f) rotate(90)' % (self.width, 0))
         # center the jigsaw
-        jigsaw_group.set('transform', 'translate(%f,%f)' % ( (docW-self.width)/2, (docH-self.height)/2 ) )
+        center = inkex.Transform(translate=(page.left + (page.width - self.width) / 2,
+                                            page.top + (page.height - self.height) / 2))
+        if isinstance(layer, inkex.ShapeElement) and layer is not self.svg:
+            # undo the layer's own transform so the jigsaw lands on the page
+            center = -layer.composed_transform() @ center
+        jigsaw_group.set('transform', str(center))
         
         # pieces
         if self.pieces:
