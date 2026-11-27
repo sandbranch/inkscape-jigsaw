@@ -13,6 +13,17 @@
 > * The .inx uses `<label>` and `<option>` instead of the old
 >   `type="description"` and `<item>`.
 >
+> Added, ported from Mario Voigt's copy in MightyScape (FabLab Chemnitz):
+> * "Create separated pieces": one closed path per piece. Each piece is a
+>   row strip intersected with a column strip by Inkscape's
+>   Path > Intersection, run in the background through `inkex.command`.
+>   Without a runnable Inkscape it falls back to the old strips for manual
+>   booleans. "Spread pieces apart" moves the pieces away from the centre
+>   by a percentage of a piece.
+> * Width/Height can be the size of one piece instead of the whole box.
+> * Colours for the border and pieces and for the jigsaw lines (both
+>   Ponoko cut blue by default).
+>
 > Install by copying `Lasercut_jigsaw.inx` and `Lasercut_jigsaw.py` (note the
 > underscore) into `~/.config/inkscape/extensions`. Tests: `pytest tests`
 > with inkex 1.4 importable. All credit for the extension goes to Mark
@@ -34,7 +45,7 @@ Creates a jigsaw puzzle for laser cutting.
 
 May one day be extended to do boolean cuts and create separate pieces. (Will require DBUS  or some other way to call boolean ops from a plugin.)
 
-Currently there is an experimental checkbox which will create pieces suitable for laborious manual boolean operations.
+The "Create separated pieces" checkbox does the boolean cuts by running Inkscape in the background.
 
 Useful if you want separate jigsaw pieces.
 

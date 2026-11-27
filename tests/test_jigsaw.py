@@ -6,6 +6,7 @@ px (no viewBox) and scaled (2 mm per user unit).
 
 import importlib.util
 import io
+import os
 import re
 from pathlib import Path
 
@@ -116,10 +117,15 @@ def test_seed_repeatable_and_random_differs(tmp_path):
     assert r1 != r2
 
 
+def no_inkscape(*args, **kwargs):
+    raise inkex.command.CommandNotFound("inkscape")
+
+
 @pytest.mark.parametrize("kind", list(DOCS))
-def test_pieces_are_row_and_column_strips(tmp_path, kind):
-    """The experimental pieces option makes closed row and column strips
-    (placed one jigsaw width to the right) for manual boolean ops."""
+def test_pieces_fallback_row_and_column_strips(tmp_path, kind, monkeypatch):
+    """Without an Inkscape to run, the pieces option leaves closed row and
+    column strips (one jigsaw width to the right) for manual boolean ops."""
+    monkeypatch.setattr(inkex.command, "inkscape_command", no_inkscape)
     svg = run(tmp_path, kind, "--pieces=true")
     jx, jy, jw, jh = bbox_mm(svg, by_label(svg, "innerborder"))
     rows = [e for e in svg.iter() if (e.get("id") or "").startswith("RowPieces")]
@@ -135,6 +141,77 @@ def test_pieces_are_row_and_column_strips(tmp_path, kind):
         assert jx + jw - 0.01 <= x and x + w <= jx + 2 * jw + 0.01
         # a column strip is about one column wide, not the whole jigsaw
         assert w < jw / 5 * 1.6
+
+
+def pieces_of(svg):
+    pieces = {}
+    for e in svg.iter():
+        m = re.match(r"Piece_(\d+)_(\d+)$", e.get(inkex.addNS("label", "inkscape")) or "")
+        if m:
+            pieces[(int(m.group(1)), int(m.group(2)))] = e
+    return pieces
+
+
+needs_inkscape = pytest.mark.skipif(not inkex.command.is_inkscape_available()
+                                    and not os.environ.get("REQUIRE_INKSCAPE"),
+                                    reason="needs the inkscape executable")
+
+
+@needs_inkscape
+@pytest.mark.parametrize("kind", list(DOCS))
+def test_separated_pieces(tmp_path, kind):
+    """Each piece is a row strip intersected with a column strip by Inkscape,
+    sitting in its own cell; the grid lines and inner border are gone."""
+    svg = run(tmp_path, kind, "--pieces=true", "--border=true", "--pack=Right")
+    pieces = pieces_of(svg)
+    assert sorted(pieces) == [(r, c) for r in range(1, 5) for c in range(1, 6)]
+    assert not svg.xpath('//*[@inkscape:label="innerborder"]')
+    assert not [e for e in svg.iter() if (e.get("id") or "").startswith(("XDiv", "YDiv", "RowPieces", "ColPieces"))]
+    by_label(svg, "outerborder")
+    page_w, page_h = DOCS[kind][1]
+    jx, jy = (page_w - 100) / 2, (page_h - 80) / 2
+    cw, ch = 100 / 5, 80 / 4
+    for (r, c), e in pieces.items():
+        x, y, w, h = bbox_mm(svg, e)
+        # a cell plus knobs, centred near the cell centre
+        assert cw * 0.8 < w < cw * 1.6 and ch * 0.8 < h < ch * 1.6
+        assert x + w / 2 == pytest.approx(jx + (c - 0.5) * cw, abs=cw * 0.25)
+        assert y + h / 2 == pytest.approx(jy + (r - 0.5) * ch, abs=ch * 0.25)
+    # the top-left piece starts at the corner of the jigsaw frame
+    x, y, w, h = bbox_mm(svg, pieces[(1, 1)])
+    assert (x, y) == pytest.approx((jx, jy), abs=0.01)
+
+
+@needs_inkscape
+def test_separated_pieces_shift(tmp_path):
+    plain = run(tmp_path, "mm", "--pieces=true", "--pieces_W=3", "--pieces_H=2")
+    spread = run(tmp_path, "mm", "--pieces=true", "--pieces_W=3", "--pieces_H=2", "--shift=50")
+    a, b = pieces_of(plain), pieces_of(spread)
+    cw, ch = 100 / 3, 80 / 2
+    for (r, c) in a:
+        xa, ya, _, _ = bbox_mm(plain, a[(r, c)])
+        xb, yb, _, _ = bbox_mm(spread, b[(r, c)])
+        assert xb - xa == pytest.approx((c - 2) * cw / 2, abs=0.01)
+        assert yb - ya == pytest.approx((r - 1.5) * ch / 2, abs=0.01)
+
+
+@pytest.mark.parametrize("kind", ["mm", "scaled"])
+def test_part_size(tmp_path, kind):
+    """sizetype=partsize: width and height are of one piece."""
+    svg = run(tmp_path, kind, "--sizetype=partsize", "--width=20", "--height=15")
+    x, y, w, h = bbox_mm(svg, by_label(svg, "innerborder"))
+    assert (w, h) == pytest.approx((100, 60), abs=0.01)
+
+
+def test_colours_and_label(tmp_path):
+    svg = run(tmp_path, "mm", "--border=true", "--color_border=4278190335",
+              "--color_jigsaw=16711935")
+    for label in ("innerborder", "outerborder", "BG"):
+        assert by_label(svg, label).style["stroke"] == "#ff0000"
+    line = svg.getElementById("YDiv1")
+    assert line.style["stroke"] == "#00ff00"
+    assert float(line.style["stroke-opacity"]) == 1
+    assert svg.xpath('//*[@inkscape:label="Jigsaw:X5:Y4 (20 pieces)"]')
 
 
 def test_inx_matches_script():

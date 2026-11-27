@@ -23,4 +23,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install --no-deps inkex==1.4.0
           pip install "lxml<7" numpy pillow tinycss2 cssselect pyparsing packaging pytest
+      - name: Install Inkscape (separated pieces tests)
+        if: matrix.python-version == '3.12'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends inkscape
+          inkscape --version
+          echo REQUIRE_INKSCAPE=1 >> "$GITHUB_ENV"
       - run: python -m pytest -v tests

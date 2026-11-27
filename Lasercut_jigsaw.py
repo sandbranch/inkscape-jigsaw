@@ -29,7 +29,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ### 0.1 make basic jigsaw for lasercut - March 2011
 ### 0.2 add random seed so repeatable, add pieces for manual booleans - May 2011
 ### 0.3 add some no-knob edges - June 2019
-### 0.4
+### 0.4 Inkscape 1.x fixes; colours, piece size, separated pieces (from MightyScape) - 2026
 
 ### Todo
 # add option to cut pieces:
@@ -39,7 +39,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 __version__ = "0.4"
 
 import inkex
-import sys, math, random, copy
+import sys, math, random, copy, re
 from lxml import etree
 from inkex.paths import Path, CubicSuperPath
 
@@ -122,18 +122,15 @@ class LasercutJigsaw(inkex.Effect):
         self.arg_parser.add_argument("-p", "--pack", type=str, default="Below", help="Where to place backing piece on page")
         self.arg_parser.add_argument("-g", "--use_seed", type=inkex.Boolean, default=False, help="Use the kerf value as the drawn line width")
         self.arg_parser.add_argument("-s", "--seed", type=int, default=12345, help="Random seed for repeatability")
-        self.arg_parser.add_argument("-j", "--pieces", type=inkex.Boolean, default=False, help="Make extra pieces for manual boolean separation.")
+        self.arg_parser.add_argument("-j", "--pieces", type=inkex.Boolean, default=False, help="Create separated pieces")
+        self.arg_parser.add_argument("--shift", type=float, default=0.0, help="Spread the separated pieces apart by this %% of a piece")
+        self.arg_parser.add_argument("--sizetype", default="boxsize", help="Width and height are of the whole jigsaw (boxsize) or of one piece (partsize)")
+        self.arg_parser.add_argument("--color_border", type=inkex.Color, default=inkex.Color("#0000ff"), help="Border and pieces colour")
+        self.arg_parser.add_argument("--color_jigsaw", type=inkex.Color, default=inkex.Color("#0000ff"), help="Jigsaw lines colour")
         self.arg_parser.add_argument("-n", "--smooth_edges", type=inkex.Boolean, default=False, help="Allow pieces with smooth edges.")
         self.arg_parser.add_argument("-f", "--noknob_frequency", type=float, default=10, help="Percentage of smooth-sided edges.")                              
         # dummy for the doc tab - which is named
         self.arg_parser.add_argument("--tab", default="use", help="The selected UI-tab when OK was pressed")
-        # internal useful variables
-        self.stroke_width = 0.1 # default for visiblity
-        self.line_style = {'stroke': '#0000FF', # Ponoko blue
-                           'fill': 'none',
-                           'stroke-width': self.stroke_width,
-                           'stroke-linecap': 'butt',
-                           'stroke-linejoin': 'miter'}
 
     def add_jigsaw_horiz_line(self, startx, starty, stepx, steps, width, style, name, parent):
         """ complex version All C smooth
@@ -265,17 +262,21 @@ class LasercutJigsaw(inkex.Effect):
     
 
     def create_pieces(self, jigsaw, gridx, gridy):
-        """ Loop through each row """
-        # Treat outer edge carefully as border runs around. So special code the edges
-        # Internal lines should be in pairs  -with second line reversed and appended to first. Close with a 'z'
-        # Create new group
+        """ Make one closed path per jigsaw piece.
+
+            Row strips (between consecutive horizontal lines) and column
+            strips (between consecutive vertical lines) are built first;
+            each piece is the intersection of one row strip and one column
+            strip, done by Inkscape's path-intersection (Path > Intersection)
+            in a background Inkscape run. If Inkscape cannot be run, the
+            strips are left one jigsaw width to the right for manual
+            boolean operations, as older versions did. """
         g_attribs = {inkex.addNS('label','inkscape'):'JigsawPieces:X' + \
                      str( self.pieces_W )+':Y'+str( self.pieces_H ) }
         jigsaw_pieces = etree.SubElement(jigsaw, 'g', g_attribs)
-        line_style = str(inkex.Style(self.line_style))
+        line_style = str(inkex.Style(self.border_style))
         #
         xblocks = self.create_horiz_blocks(jigsaw_pieces, gridy, line_style)
-        #sys.stderr.write("count: %s\n"% dir(gridx))
         # The column lines (gridx) are horizontal lines rotated into place
         # by their transform, so build the column pieces in that frame
         # (width and height swapped) and rotate them the same way.
@@ -285,21 +286,69 @@ class LasercutJigsaw(inkex.Effect):
             node.set('id', node.get('id').replace('RowPieces', 'ColPieces'))
             node.set('transform', 'translate(%f,%f) rotate(90)' % (self.width, 0))
             node.apply_transform()
-        #
-        # for each xblock intersect it with each Y block
-        #for x in range(len(xblocks)):
-        #    for y in range(len(yblocks)):
-                
-        # delete the paths in xblocks and yblocks
-        # transform them out of the way for now
-        for node in xblocks:
-            node.set('transform', 'translate(%f,%f)' % (self.width, 0))
-            node.apply_transform()
-        for node in yblocks:
-            node.set('transform', 'translate(%f,%f)' % (self.width, 0))
-            node.apply_transform()
+        # top to bottom, left to right
+        xblocks.sort(key=lambda n: n.bounding_box().top)
+        yblocks.sort(key=lambda n: n.bounding_box().left)
 
-        
+        pieces = self.intersect_strips(xblocks, yblocks)
+        if pieces is None:
+            # no Inkscape to run: leave the strips beside the jigsaw
+            for node in xblocks + yblocks:
+                node.set('transform', 'translate(%f,%f)' % (self.width, 0))
+                node.apply_transform()
+            return False
+
+        for node in xblocks + yblocks:
+            node.delete()
+        # spread the pieces apart around the centre by shift % of a piece
+        dx = self.options.shift / 100.0 * self.width / self.pieces_W
+        dy = self.options.shift / 100.0 * self.height / self.pieces_H
+        for (row, col), d in sorted(pieces.items()):
+            name = 'Piece_%d_%d' % (row + 1, col + 1)
+            path = inkex.PathElement()
+            path.set('d', d)
+            path.set('style', line_style)
+            path.set('id', self.svg.get_unique_id(name + '_'))
+            path.label = name
+            if dx or dy:
+                path.path = path.path.translate((col - (self.pieces_W - 1) / 2.0) * dx,
+                                                (row - (self.pieces_H - 1) / 2.0) * dy)
+            jigsaw_pieces.append(path)
+        return True
+
+    def intersect_strips(self, rows, cols):
+        """ Intersect every row strip with every column strip in a
+            background Inkscape run. Returns {(row, col): d} or None when
+            Inkscape is not available or failed. """
+        from inkex.command import inkscape_command, CommandNotFound, ProgramRunError
+        root = etree.Element(inkex.addNS('svg', 'svg'), nsmap={None: inkex.NSS['svg']})
+        actions = []
+        for r, row in enumerate(rows):
+            for c, col in enumerate(cols):
+                a, b = 'r%dc%da' % (r, c), 'r%dc%db' % (r, c)
+                etree.SubElement(root, inkex.addNS('path', 'svg'), {'id': a, 'd': row.get('d')})
+                etree.SubElement(root, inkex.addNS('path', 'svg'), {'id': b, 'd': col.get('d')})
+                actions.append('select-by-id:%s,%s;path-intersection;select-clear' % (a, b))
+        try:
+            out = inkscape_command(etree.tostring(root), actions=';'.join(actions))
+        except (CommandNotFound, ProgramRunError, OSError) as err:
+            self.msg("Could not run Inkscape to separate the pieces (%s); "
+                     "the row and column strips are placed to the right of "
+                     "the jigsaw for Path > Intersection by hand." % err)
+            return None
+        result = etree.fromstring(out if isinstance(out, bytes) else out.encode())
+        pieces = {}
+        for node in result.iter(inkex.addNS('path', 'svg')):
+            m = re.match(r'r(\d+)c(\d+)a$', node.get('id') or '')
+            if m and node.get('d'):
+                pieces[(int(m.group(1)), int(m.group(2)))] = node.get('d')
+        if len(pieces) != len(rows) * len(cols):
+            self.msg("Inkscape returned %d of %d pieces; the row and column strips "
+                     "are placed to the right of the jigsaw instead."
+                     % (len(pieces), len(rows) * len(cols)))
+            return None
+        return pieces
+
     ###--------------------------------------------
     ### The main function called by the Inkscape UI
     def effect(self):
@@ -312,9 +361,21 @@ class LasercutJigsaw(inkex.Effect):
         to_uu = lambda value: self.svg.viewport_to_unit("%r%s" % (value, units))
         self.width  = to_uu(self.options.width)
         self.height = to_uu(self.options.height)
-        self.line_style['stroke-width'] = self.svg.viewport_to_unit("0.1mm")
+        def line_style(color):
+            return {'stroke': str(color.to_rgb()),
+                    'stroke-opacity': '%g' % color.alpha,
+                    'fill': 'none',
+                    'stroke-width': self.svg.viewport_to_unit("0.1mm"),
+                    'stroke-linecap': 'butt',
+                    'stroke-linejoin': 'miter'}
+        self.border_style = line_style(self.options.color_border)
+        self.line_style = line_style(self.options.color_jigsaw)
         self.pieces_W = self.options.pieces_W
         self.pieces_H = self.options.pieces_H
+        if self.options.sizetype == "partsize":
+            # width and height are of one piece
+            self.width *= self.pieces_W
+            self.height *= self.pieces_H
         average_block = (self.width/self.pieces_W + self.height/self.pieces_H) / 2
         self.notch_step = average_block * self.options.notch_percent / 3 # 3 = a useful notch size factor
         self.smooth_edges = self.options.smooth_edges
@@ -335,8 +396,8 @@ class LasercutJigsaw(inkex.Effect):
         
         #
         # set up the main object in the current layer - group gridlines
-        g_attribs = {inkex.addNS('label','inkscape'):'Jigsaw:X' + \
-                     str( self.pieces_W )+':Y'+str( self.pieces_H ) }
+        g_attribs = {inkex.addNS('label','inkscape'):'Jigsaw:X%d:Y%d (%d pieces)' % (
+                     self.pieces_W, self.pieces_H, self.pieces_W * self.pieces_H)}
         layer = self.svg.get_current_layer()
         jigsaw_group = etree.SubElement(layer, 'g', g_attribs)
         #Group for X grid
@@ -347,21 +408,21 @@ class LasercutJigsaw(inkex.Effect):
         gridy = etree.SubElement(jigsaw_group, 'g', g_attribs)
 
         # Draw the Border
-        add_rounded_rectangle(0,0, self.inner_radius, self.width, self.height, self.line_style, 'innerborder', jigsaw_group)
+        add_rounded_rectangle(0,0, self.inner_radius, self.width, self.height, self.border_style, 'innerborder', jigsaw_group)
         # Do the Border
         if self.border:
             add_rounded_rectangle(-self.borderwidth,-self.borderwidth, self.outer_radius, self.borderwidth*2+self.width,
-                                  self.borderwidth*2+self.height, self.line_style, 'outerborder', jigsaw_group)
+                                  self.borderwidth*2+self.height, self.border_style, 'outerborder', jigsaw_group)
             # make a second copy below the jigsaw for the cutout BG
             if self.pack == "Below":
                 add_rounded_rectangle(-self.borderwidth,self.borderwidth+ self.height, self.outer_radius, self.borderwidth*2+self.width,
-                                      self.borderwidth*2+self.height, self.line_style, 'BG', jigsaw_group, self.pack)
+                                      self.borderwidth*2+self.height, self.border_style, 'BG', jigsaw_group, self.pack)
             elif self.pack == "Right":
                 add_rounded_rectangle(self.width+self.borderwidth,-self.borderwidth, self.outer_radius, self.borderwidth*2+self.width,
-                                      self.borderwidth*2+self.height, self.line_style, 'BG', jigsaw_group, self.pack)
+                                      self.borderwidth*2+self.height, self.border_style, 'BG', jigsaw_group, self.pack)
             else: # Separate
                 add_rounded_rectangle(self.width+self.borderwidth*2,-self.borderwidth, self.outer_radius, self.borderwidth*2+self.width,
-                                      self.borderwidth*2+self.height, self.line_style, 'BG', jigsaw_group)
+                                      self.borderwidth*2+self.height, self.border_style, 'BG', jigsaw_group)
 
         # Step through the Grid
         Xstep = self.width / (self.pieces_W)
@@ -387,8 +448,12 @@ class LasercutJigsaw(inkex.Effect):
         
         # pieces
         if self.pieces:
-            self.create_pieces(jigsaw_group, gridx,gridy)
-            # needs manual boolean ops until that is exposed or we get all the commented code working up top :-(
+            if self.create_pieces(jigsaw_group, gridx, gridy):
+                # the separated pieces replace the lines and the inner border
+                gridx.delete()
+                gridy.delete()
+                for node in jigsaw_group.xpath('./*[@inkscape:label="innerborder"]'):
+                    node.delete()
        
 if __name__ == '__main__':
 	e = LasercutJigsaw()

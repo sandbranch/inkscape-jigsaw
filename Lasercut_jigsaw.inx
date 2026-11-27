@@ -5,54 +5,56 @@
     <dependency type="executable" location="inx">Lasercut_jigsaw.py</dependency>
     <param name="tab" type="notebook">
         <page name="Dimensions" gui-text="Dimensions">
-            <label xml:space="preserve">Dimensions:
-Define the Jigsaw size and grid size.
-			</label>
-            <param name="width" type="float" min="0.1" max="1000.0" gui-text="Width">100.0</param>
-            <param name="height" type="float" min="0.1" max="1000.0" gui-text="Height">80.0</param>
-            <param name="innerradius" type="float" min="0.0" max="500.0" gui-text="Corner radius">5.0</param>
-            <param name="units" gui-text="Units" type="optiongroup" appearance="radio">
+            <label>Define the Jigsaw size and grid size.</label>
+            <param name="sizetype" type="optiongroup" appearance="radio" gui-text="Width/Height for ...">
+                <option value="boxsize">box size</option>
+                <option value="partsize">part size</option>
+            </param>
+            <param name="width" type="float" min="0.1" max="1000.0" precision="2" gui-text="Width">100.0</param>
+            <param name="height" type="float" min="0.1" max="1000.0" precision="2" gui-text="Height">80.0</param>
+            <param name="innerradius" type="float" min="0.0" max="500.0" precision="2" gui-text="Corner radius" gui-description="0 implies square corners">5.0</param>
+            <param name="units" gui-text="Units" type="optiongroup" appearance="combo" gui-description="Unit of the width, height, radii and border width">
                 <option value="px">px</option>
                 <option value="pt">pt</option>
                 <option value="in">in</option>
                 <option value="cm">cm</option>
                 <option value="mm">mm</option>
             </param>
-            <param name="border" type="bool" gui-text="Outer Border">false</param>
-            <param name="borderwidth" type="float" min="0.0" max="500.0" gui-text="    Border width">20.0</param>
-            <param name="outerradius" type="float" min="0.0" max="500.0" gui-text="    Border radius">5.0</param>
-            <param name="pack" type="optiongroup" appearance="combo" gui-text="    Pack Location">
+            <param name="border" type="bool" gui-text="Outer Border" gui-description="Add an outer surround">false</param>
+            <param name="borderwidth" type="float" min="0.0" max="500.0" precision="2" gui-text="Border width" gui-description="Size of the surrounding border">20.0</param>
+            <param name="outerradius" type="float" min="0.0" max="500.0" precision="2" gui-text="Border radius" gui-description="0 implies square corners">5.0</param>
+            <param name="pack" type="optiongroup" appearance="combo" gui-text="Pack Location" gui-description="Where to place the backing piece on the page">
                 <option value="Right">Right</option>
                 <option value="Below">Below</option>
                 <option value="Separate">Separate</option>
             </param>
-            <param name="pieces_W" type="int" min="2" max="199" gui-text="How many pieces across">5</param>
-            <param name="pieces_H" type="int" min="2" max="199" gui-text="How many pieces down">4</param>
+            <param name="pieces_W" type="int" min="2" max="199" gui-text="How many pieces across (cols)">5</param>
+            <param name="pieces_H" type="int" min="2" max="199" gui-text="How many pieces down (rows)">4</param>
         </page>
         <page name="Notches" gui-text="Notches">
-            <label xml:space="preserve">Notches:
-The interlocking pieces can be shaped here.
-Also the random nature of the layout.
-			</label>
-            <param name="notch_percent" type="float" min="0.0" max="1.0" gui-text="Notch relative size">0.5</param>
-            <param name="rand" type="float" min="0.0" max="1.0" gui-text="Grid Randomisation">0.4</param>
-            <param name="smooth_edges" type="bool" gui-text="Some edges can be smooth">false</param>
-            <param name="noknob_frequency" type="float" min="0.0" max="100.0" gui-text="   percentage of smooth edges">10</param>
-            <param name="use_seed" type="bool" gui-text="Random jigsaw">true</param>
-            <param name="seed" type="int" min="0" max="99999999" gui-text="   or Jigsaw pattern (seed)">12345</param>
-            <label xml:space="preserve">
-Empty
-			</label>
-            <param name="pieces" type="bool" gui-text="Create pieces as well (-experimental)">false</param>
+            <label>The interlocking pieces can be shaped here. Also the random nature of the layout.</label>
+            <param name="notch_percent" type="float" min="0.0" max="1.0" precision="2" appearance="full" gui-text="Notch relative size" gui-description="0.15 to 0.50 is good">0.5</param>
+            <param name="rand" type="float" min="0.0" max="1.0" precision="2" appearance="full" gui-text="Grid Randomisation" gui-description="Amount to perturb the basic piece grid">0.4</param>
+            <param name="smooth_edges" type="bool" gui-text="Some edges can be smooth" gui-description="Allow pieces with smooth edges">false</param>
+            <param name="noknob_frequency" type="float" min="0.0" max="100.0" precision="2" appearance="full" gui-text="Percentage of smooth edges">10</param>
+            <param name="use_seed" type="bool" gui-text="Random jigsaw" gui-description="A new pattern on every run; untick to use the seed below">true</param>
+            <param name="seed" type="int" min="0" max="99999999" gui-text="or Jigsaw pattern (seed)" gui-description="Random seed for repeatability">12345</param>
+            <param name="pieces" type="bool" gui-text="Create separated pieces" gui-description="One closed path per piece, cut out by Inkscape's Path &gt; Intersection; replaces the jigsaw lines">false</param>
+            <param name="shift" type="float" min="0.0" max="100.0" precision="2" gui-text="Spread pieces apart (% of a piece)">0</param>
+        </page>
+        <page name="Style" gui-text="Style">
+            <label>The jigsaw lines colour does not apply when 'Create separated pieces' is on; the pieces use the border colour.</label>
+            <param name="color_border" type="color" appearance="colorbutton" gui-text="Border and pieces colour">65535</param>
+            <param name="color_jigsaw" type="color" appearance="colorbutton" gui-text="Jigsaw lines colour">65535</param>
         </page>
         <page name="Usage" gui-text="Usage">
             <label xml:space="preserve">Lasercut Jigsaw:
 			
 Jigsaw lines are single for minimal laser cutting.
-   (The pieces are not discrete shapes.)
+   (Tick 'Create separated pieces' for one closed shape per piece.)
 The outer edge can be a rectangle or have rounded corners.
 
-A border suround can be added to frame the jigsaw.
+A surrounding border can be added to frame the jigsaw.
 
 Notch size is related to the averaged Jigsaw piece size.
 
