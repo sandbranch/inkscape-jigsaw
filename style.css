@@ -1,0 +1,212 @@
+/* Lasercut Jigsaw: a sheet of birch on the laser bed. Everything the
+   laser would cut is drawn in single blue hairlines, the way the
+   extension draws it: the frame has the puzzle's rounded corners, the
+   sections are parted by a cut line with one tab, and the dialog tabs
+   share their edges like pieces. */
+
+:root {
+  --birch: #f1e6cf;
+  --grain: #e9dcc0;
+  --ink: #231c12;
+  --muted: #5e5140;
+  --cut: #0000ff;
+  --display: "URW Gothic", "Century Gothic", "Futura", "TeX Gyre Adventor", "Avenir Next", sans-serif;
+  --text: "Charter", "Bitstream Charter", "C059", "Century Schoolbook L", "Sitka Text", Cambria, Georgia, serif;
+  --mono: "Nimbus Mono PS", "Courier Prime", "Courier New", "Liberation Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 18px/1.6 var(--text);
+  background-color: #d9cdb3;
+}
+
+/* the sheet, with a faint grain */
+.bed {
+  max-width: 1000px;
+  margin: 32px auto;
+  padding: 40px 56px 32px;
+  background-color: var(--birch);
+  background-image: repeating-linear-gradient(
+    176deg,
+    transparent 0 22px,
+    rgba(160, 130, 80, 0.07) 22px 23px,
+    transparent 23px 61px,
+    rgba(160, 130, 80, 0.05) 61px 63px);
+  border: 1.5px solid var(--cut);
+  border-radius: 36px;
+}
+
+a { color: var(--cut); text-underline-offset: 3px; }
+a:hover { background: rgba(0, 0, 255, 0.08); }
+
+code, kbd { font-family: var(--mono); font-size: 0.9em; }
+kbd { border-bottom: 1.5px solid var(--cut); white-space: normal; }
+
+.job {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: bold;
+  letter-spacing: 0.01em;
+}
+
+h1 {
+  font-size: clamp(44px, 8vw, 84px);
+  line-height: 1;
+  margin: 0 0 22px;
+  color: var(--ink);
+}
+
+.lede { font-size: 22px; max-width: 32em; margin: 0 0 12px; }
+.by { color: var(--muted); max-width: 40em; }
+
+.cutsheet { margin: 32px 0 8px; }
+.cutsheet img {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  margin: 0 auto;
+  background: #fff;
+  padding: 24px;
+  border: 1px dashed rgba(0, 0, 255, 0.35);
+}
+figcaption {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* a cut line with one tab, between sections */
+hr.cut {
+  border: 0;
+  height: 60px;
+  margin: 30px 0;
+  background:
+    url("img/knob.svg") center / 180px 60px no-repeat,
+    linear-gradient(to right, var(--cut) calc(50% - 33px), transparent calc(50% - 33px) calc(50% + 33px), var(--cut) calc(50% + 33px)) 0 35.25px / 100% 1.5px no-repeat;
+}
+
+h2 {
+  font-size: 34px;
+  line-height: 1.15;
+  margin: 0 0 18px;
+}
+
+h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+h3.sub { margin-top: 32px; }
+
+p, li { max-width: 40em; }
+
+.notice p:first-of-type { font-size: 20px; }
+
+ul.ticks { padding-left: 1.4em; }
+ul.ticks li { margin-bottom: 6px; }
+ul.ticks li::marker { content: "\25A1  "; color: var(--cut); }
+
+/* the dialog: tabs that share their cut lines like puzzle pieces */
+.dialog {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1.5px solid var(--cut);
+  border-left: 1.5px solid var(--cut);
+  margin: 20px 0 8px;
+}
+.tab {
+  padding: 18px 18px 14px;
+  border-right: 1.5px solid var(--cut);
+  border-bottom: 1.5px solid var(--cut);
+}
+.tab h3 + dl, .tab dl + h3 { margin-top: 0; }
+.tab dl + h3 { margin-top: 18px; }
+.tab dl { margin: 0; font-size: 15px; line-height: 1.4; }
+.tab dt { font-family: var(--mono); font-weight: bold; font-size: 14px; }
+.tab dd { margin: 0 0 9px; color: var(--muted); }
+.tab p { font-size: 15px; line-height: 1.45; color: var(--muted); margin: 0; }
+
+.ported { font-size: 19px; }
+
+.status {
+  border: 1.5px solid var(--cut);
+  border-radius: 14px;
+  padding: 12px 18px;
+}
+
+.steps { padding-left: 1.4em; }
+.steps li { margin-bottom: 12px; }
+.steps li::marker { font-family: var(--display); font-weight: bold; color: var(--cut); }
+.steps ul { padding-left: 1.2em; margin: 6px 0; }
+.steps ul li { margin-bottom: 2px; }
+.steps code { word-break: break-all; }
+
+.aside { color: var(--muted); }
+.small { color: var(--muted); font-size: 16px; }
+
+/* history as kerf marks along a ruler */
+.log {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  border-left: 1.5px solid var(--cut);
+}
+.log li {
+  position: relative;
+  padding: 4px 0 10px 76px;
+  max-width: none;
+}
+.log li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 15px;
+  width: 14px;
+  height: 1.5px;
+  background: var(--cut);
+}
+.log span {
+  position: absolute;
+  left: 22px;
+  top: 4px;
+  font-family: var(--mono);
+  font-weight: bold;
+}
+
+footer {
+  margin-top: 44px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(0, 0, 255, 0.45);
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--muted);
+}
+footer p { margin: 0; }
+
+@media (max-width: 760px) {
+  .dialog { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 560px) {
+  body { font-size: 17px; }
+  .bed { margin: 10px; padding: 26px 18px 22px; border-radius: 22px; }
+  .lede { font-size: 19px; }
+  h2 { font-size: 27px; }
+  .cutsheet img { padding: 10px; }
+  hr.cut { margin: 24px 0; }
+  .log li { padding-left: 64px; }
+}

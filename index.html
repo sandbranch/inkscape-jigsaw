@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lasercut Jigsaw for Inkscape 1.4 (sandbranch branch)</title>
+<meta name="description" content="Mark Schafer's Inkscape extension that draws jigsaw puzzles for laser cutting, with single cut lines, rounded corners, a backing and now separated pieces. Maintained Inkscape 1.4 branch by sandbranch.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lasercut Jigsaw, Inkscape 1.4 branch">
+<meta property="og:description" content="Jigsaw puzzles for the laser cutter, drawn by an Inkscape extension. Mark Schafer's extension, carried on for Inkscape 1.4.">
+<meta property="og:url" content="https://sandbranch.github.io/inkscape-jigsaw/">
+<meta property="og:image" content="https://sandbranch.github.io/inkscape-jigsaw/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A 5 by 4 jigsaw puzzle with rounded corners, drawn in thin blue cut lines.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="bed">
+
+<header class="board">
+  <p class="job">job: inkscape-jigsaw &middot; branch inkscape-1.4 &middot; cut colour #0000ff</p>
+  <h1>Lasercut Jigsaw</h1>
+  <p class="lede">An extension for Inkscape that creates jigsaw shaped pieces, for laser cutting.
+  Set the size, the number of pieces, how big and how random the tabs are, and it draws the puzzle with as few lines as it can.</p>
+  <p class="by">By <a href="https://github.com/Neon22">Mark Schafer (Neon22)</a>, since 2011.
+  This is sandbranch's maintained branch of it for Inkscape 1.4.</p>
+  <figure class="cutsheet">
+    <img src="img/default-jigsaw.svg" width="900" height="720"
+         alt="A jigsaw of 5 by 4 pieces with rounded outer corners, drawn as single blue lines: each inner edge has one tab.">
+    <figcaption>The default jigsaw, 5 &times; 4 pieces. Image from the original repository (added by Jona in 2019).</figcaption>
+  </figure>
+</header>
+
+<hr class="cut">
+
+<section class="piece notice">
+  <h2>Whose jigsaw this is</h2>
+  <p><strong>Lasercut Jigsaw is Mark Schafer's extension.</strong> He wrote it in 2011, put it on
+  <a href="https://github.com/Neon22/inkscape-jigsaw">GitHub</a> in 2013 and on
+  <a href="https://inkscape.org/~Neon22/%E2%98%85lasercut-jigsaw">inkscape.org</a> in 2016.
+  His repository has been quiet since November 2023.</p>
+  <p>This page and the <a href="https://github.com/sandbranch/inkscape-jigsaw"><code>inkscape-1.4</code> branch</a>
+  are sandbranch's: a maintained branch that fixes it for Inkscape 1.4 documents and brings in features from
+  Mario Voigt's copy in MightyScape. The puzzle maths is Mark's.</p>
+</section>
+
+<hr class="cut">
+
+<section class="piece">
+  <h2>What it does</h2>
+  <ul class="ticks">
+    <li>set dimensions in various units,</li>
+    <li>number of pieces in X and Y,</li>
+    <li>randomness and size of tabs,</li>
+    <li>rounded corners, and a backing as an option,</li>
+    <li>packed neatly for minimal cutting,</li>
+    <li>uses minimal lines to optimise for laser cutting (for example when using a packed backboard).</li>
+  </ul>
+  <p>Run it from <kbd>Extensions &gt; Render &gt; Lasercut Jigsaw...</kbd>. The dialog has four tabs:</p>
+
+  <div class="dialog">
+    <div class="tab">
+      <h3>Dimensions</h3>
+      <dl>
+        <dt>Width/Height for</dt><dd>box size, or part size (one piece)</dd>
+        <dt>Width &times; Height</dt><dd>100 &times; 80</dd>
+        <dt>Corner radius</dt><dd>5 (0 for square corners)</dd>
+        <dt>Units</dt><dd>px, pt, in, cm, mm</dd>
+        <dt>Outer border</dt><dd>off; width 20, radius 5</dd>
+        <dt>Pack location</dt><dd>Right, Below or Separate</dd>
+        <dt>Pieces across, down</dt><dd>5, 4</dd>
+      </dl>
+    </div>
+    <div class="tab">
+      <h3>Notches</h3>
+      <dl>
+        <dt>Notch relative size</dt><dd>0.5 (0.15 to 0.50 is good)</dd>
+        <dt>Grid randomisation</dt><dd>0.4</dd>
+        <dt>Some edges can be smooth</dt><dd>off; 10 % of edges</dd>
+        <dt>Random jigsaw</dt><dd>on, or a seed (12345) to repeat a pattern</dd>
+        <dt>Create separated pieces</dt><dd>off</dd>
+        <dt>Spread pieces apart</dt><dd>0 % of a piece</dd>
+      </dl>
+    </div>
+    <div class="tab">
+      <h3>Style</h3>
+      <dl>
+        <dt>Border and pieces colour</dt><dd>cut blue</dd>
+        <dt>Jigsaw lines colour</dt><dd>cut blue</dd>
+      </dl>
+      <h3>Usage</h3>
+      <p>Adjust notch size and randomisation to avoid overlapping lines: high randomisation overlaps on small notches,
+      and very unbalanced grids (9 &times; 2 with 0.5 notches) overlap too.</p>
+    </div>
+  </div>
+</section>
+
+<hr class="cut">
+
+<section class="piece">
+  <h2>New in this branch</h2>
+  <p class="ported">Ported from <strong>Mario Voigt</strong>'s copy in
+  <a href="https://github.com/eridur-de/mightyscape-1.2">MightyScape</a> (FabLab Chemnitz):</p>
+  <ul class="ticks">
+    <li><strong>Create separated pieces</strong>: one closed path per piece. Each piece is a row strip intersected
+    with a column strip by Inkscape's <kbd>Path &gt; Intersection</kbd>, run in the background. Without a runnable
+    Inkscape it falls back to the old strips for manual booleans.</li>
+    <li><strong>Spread pieces apart</strong> moves the pieces away from the centre by a percentage of a piece.</li>
+    <li>Width and height can be the size of <strong>one piece</strong> instead of the whole box.</li>
+    <li><strong>Colours</strong> for the border and pieces and for the jigsaw lines, both Ponoko cut blue by default.</li>
+  </ul>
+
+  <h3 class="sub">Fixed for Inkscape 1.4</h3>
+  <ul class="ticks">
+    <li>Documents with a scaled viewBox: the jigsaw came out the wrong size and far off the page
+    (upstream issue <a href="https://github.com/Neon22/inkscape-jigsaw/issues/22">#22</a>).</li>
+    <li>Corner radius, border width and border radius now use the chosen Units, like width and height.
+    Before, they were raw user units, so in a px document "5" with Units mm gave a 5 px radius.</li>
+    <li>A jigsaw added to a transformed layer is no longer moved and scaled.</li>
+    <li>The experimental pieces option made broken column strips; they are proper closed strips now, like the rows.</li>
+    <li>Cut lines are 0.1 mm wide in every document.</li>
+    <li>The <code>.inx</code> uses <code>&lt;label&gt;</code> and <code>&lt;option&gt;</code> instead of the old forms.</li>
+  </ul>
+  <p>Tested with Inkscape 1.4.3. The tests (<code>pytest tests</code>, with inkex 1.4 importable) run every geometry check in a mm, a px and a scaled document.</p>
+</section>
+
+<hr class="cut">
+
+<section class="piece" id="install">
+  <h2>Get it</h2>
+  <p class="status"><strong>No release yet.</strong> A packaged release is coming. Until then, take the two files from the
+  <code>inkscape-1.4</code> branch; there is nothing to build.</p>
+  <ol class="steps">
+    <li>Download <a href="https://raw.githubusercontent.com/sandbranch/inkscape-jigsaw/inkscape-1.4/Lasercut_jigsaw.inx"><code>Lasercut_jigsaw.inx</code></a>
+    and <a href="https://raw.githubusercontent.com/sandbranch/inkscape-jigsaw/inkscape-1.4/Lasercut_jigsaw.py"><code>Lasercut_jigsaw.py</code></a>
+    (note the underscore), or the <a href="https://github.com/sandbranch/inkscape-jigsaw/archive/refs/heads/inkscape-1.4.zip">whole branch as a ZIP</a>.</li>
+    <li>Copy them into Inkscape's user extensions folder. Inkscape shows it in
+    <kbd>Edit &gt; Preferences &gt; System &gt; User extensions</kbd>.
+      <ul>
+        <li>Linux: <code>~/.config/inkscape/extensions</code></li>
+        <li>Linux, Flatpak build of Inkscape: <code>~/.var/app/org.inkscape.Inkscape/config/inkscape/extensions</code></li>
+        <li>Windows and macOS: the path in that preferences page.</li>
+      </ul>
+    </li>
+    <li>Restart Inkscape and open <kbd>Extensions &gt; Render &gt; Lasercut Jigsaw...</kbd></li>
+  </ol>
+  <p class="aside">Inkscape's own <kbd>Extensions &gt; Manage Extensions</kbd> installs Mark Schafer's version from inkscape.org, not this branch.
+  Both use the same extension id, so keep only one of them installed.</p>
+
+  <h3 class="sub">Requirements</h3>
+  <ul class="ticks">
+    <li>Inkscape 1.4 (tested with 1.4.3), with the inkex that comes with it.</li>
+    <li>For <em>Create separated pieces</em>: an Inkscape the extension can run in the background. Without one you get the strips for manual booleans.</li>
+  </ul>
+</section>
+
+<hr class="cut">
+
+<section class="piece history">
+  <h2>Kerf marks</h2>
+  <p class="small">The version notes from the top of <code>Lasercut_jigsaw.py</code>, and the repository's history.</p>
+  <ol class="log">
+    <li><span>0.1</span> March 2011: basic jigsaw for laser cutting.</li>
+    <li><span>0.2</span> May 2011: random seed so a puzzle can be repeated; pieces for manual booleans.</li>
+    <li><span>2013</span> On GitHub as Neon22/inkscape-jigsaw.</li>
+    <li><span>0.3</span> June 2019: some edges without knobs.</li>
+    <li><span>2020</span> Updated for Inkscape 1.0, starting from a pull request by Mario Voigt.</li>
+    <li><span>0.4</span> 2026: this branch. Inkscape 1.x fixes; colours, piece size and separated pieces from MightyScape.</li>
+  </ol>
+</section>
+
+<hr class="cut">
+
+<section class="piece" id="credits">
+  <h2>Credits and licence</h2>
+  <p><strong>Mark Schafer (Neon22)</strong> wrote Lasercut Jigsaw:
+  <a href="https://github.com/Neon22/inkscape-jigsaw">github.com/Neon22/inkscape-jigsaw</a>
+  (<a href="https://github.com/Neon22/inkscape-jigsaw/issues">issues</a>),
+  <a href="https://inkscape.org/~Neon22/%E2%98%85lasercut-jigsaw">inkscape.org/~Neon22</a>.
+  Pull requests from jonadem, speleo3 (Thomas Holder), LynNor1, roeschter and others are part of it too.</p>
+  <p><strong>Mario Voigt</strong> (FabLab Chemnitz) sent the Inkscape 1.0 pull request upstream and made, in
+  <a href="https://github.com/eridur-de/mightyscape-1.2">MightyScape</a>, the separated pieces, piece size and colour options this branch ports.</p>
+  <p>Licence: <a href="https://github.com/sandbranch/inkscape-jigsaw/blob/inkscape-1.4/LICENSE">GNU GPL version 2</a> or later, as upstream.</p>
+  <p>The branch: <a href="https://github.com/sandbranch/inkscape-jigsaw">github.com/sandbranch/inkscape-jigsaw</a>.</p>
+</section>
+
+<footer>
+  <p>sandbranch/inkscape-jigsaw &middot; a maintained Inkscape 1.4 branch of Mark Schafer's Lasercut Jigsaw</p>
+</footer>
+
+</div>
+
+</body>
+</html>
